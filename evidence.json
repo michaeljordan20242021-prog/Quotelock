@@ -1,0 +1,69 @@
+{
+  "version": 2,
+  "network": "stellar-testnet",
+  "asset": {
+    "code": "EUR",
+    "issuer": "GCNGJDGVM3ADWMEZEKNXEN77HPNUJQCQLCGMXHSHYVFWHU2LEQTIRNUZ",
+    "note": "Demo EUR asset issued by a disposable Stellar testnet account; not official EURC, no monetary value."
+  },
+  "quote": {
+    "title": "Fontanería, cambio de grifo de cocina",
+    "lines": [
+      {
+        "concept": "Mano de obra",
+        "qty": 3,
+        "unit": "h",
+        "unitPrice": 45,
+        "amount": 135
+      },
+      {
+        "concept": "Materiales",
+        "qty": 1,
+        "unit": "ud",
+        "unitPrice": 80,
+        "amount": 80
+      },
+      {
+        "concept": "Desplazamiento",
+        "qty": 1,
+        "unit": "ud",
+        "unitPrice": 25,
+        "amount": 25
+      }
+    ],
+    "base": 240,
+    "vatRate": 0.21,
+    "vat": 50.4,
+    "total": 290.4,
+    "depositPct": 30,
+    "deposit": 87.12,
+    "currency": "EUR"
+  },
+  "quoteFingerprint": "cb36373a79c7c210ecf8f82fa5c7df762ea53006706ed87807ec143e8c4a83ff",
+  "client": "GCK6IA53Z7CZBUJNVABUXTPYIFJKAHKJIOOKE4QC3NOGDGLFCBQZ7XBI",
+  "tradesperson": "GARKMSHL44EF5U4LZQZEXXBM3ZJ4MCTMAQHWZQPQ6GLOZWFBKCQEFZ52",
+  "issuer": "GCNGJDGVM3ADWMEZEKNXEN77HPNUJQCQLCGMXHSHYVFWHU2LEQTIRNUZ",
+  "issuanceTx": "d5db226e16d96545839f0d158a1bbb82161295fd0cb2fb8482226374c9de448f",
+  "escrowTx": "3a38e2259738fd1b25f3519009bc5d40a3e310cb873360715c04500ef5c76ed3",
+  "releaseTx": "f683a40e50bc277737b72b49d42d82f45aa848738425f8665a83b458af5b9bfd",
+  "refundEscrowTx": "d1e3e06767ee08cdc305d627235a36697f3e7a476029797319ae3f035b54678b",
+  "refundTx": "0988dc1db79a3c397dfc9dc97664af7e7a5f8f4f527835876ab6bb58a4b56a48",
+  "balanceId": "00000000f788b549cf4d6c33264dce414da2b1d907f4ec9d157cf19fb23dc1168213c6cb",
+  "refundBalanceId": "0000000048c8acbd0cc047c5fe21abda79cb501f62ccf3a9d8135915696cb013ea9d0670",
+  "refundDemoAmount": 1,
+  "predicates": {
+    "escrow": {
+      "tradespersonUnlockInSec": 15,
+      "clientRefundInSec": 3600
+    },
+    "refundDemo": {
+      "tradespersonUnlockInSec": 3600,
+      "clientRefundInSec": 15
+    }
+  },
+  "finalBalancesEur": {
+    "tradesperson": "87.1200000",
+    "client": "1.0000000"
+  },
+  "at": "2026-12-23T22:37:00.111Z"
+}

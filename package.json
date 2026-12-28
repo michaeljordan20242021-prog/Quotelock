@@ -1,0 +1,1 @@
+{"name":"quotelock-stellar","version":"0.2.0","private":true,"type":"module","description":"Voice/text quote to escrow deposit on Stellar testnet for tradespeople","scripts":{"start":"node src/server.mjs","demo":"node src/demo.mjs","test":"node --test"},"dependencies":{"@stellar/stellar-sdk":"^13.0.0"},"engines":{"node":">=20"}}

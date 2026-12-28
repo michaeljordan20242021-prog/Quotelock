@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="QuoteLock — dictate a job, get a priced quote with VAT, and lock the client deposit in a Stellar claimable-balance escrow.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'">
+<title>QuoteLock — Say the job. Lock the deposit. Get paid.</title>
+<style>
+:root{
+  --bg:#05070f; --bg2:#0a0e20; --ink:#f4f6ff; --muted:#b9c1de; --faint:#8b94b8;
+  --violet:#7c5cff; --violet2:#a78bfa; --cyan:#22d3ee; --lime:#a3e635; --amber:#fbbf24;
+  --danger:#fda4af; --line:rgba(255,255,255,.14); --card:rgba(255,255,255,.055);
+  --radius:1.35rem; --shadow:0 30px 80px rgba(0,0,0,.55),0 4px 18px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  line-height:1.5;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+::selection{background:var(--violet);color:#fff}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px;border-radius:.4rem}
+.skip{position:absolute;left:-999px;top:0;background:#fff;color:#05070f;padding:.6rem 1rem;z-index:50;font-weight:700}
+.skip:focus{left:.6rem;top:.6rem}
+
+/* ---------- cinematic backdrop ---------- */
+.backdrop{position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(1100px 620px at 12% -10%,rgba(124,92,255,.38),transparent 60%),
+  radial-gradient(900px 560px at 92% 4%,rgba(34,211,238,.26),transparent 60%),
+  radial-gradient(760px 520px at 55% 112%,rgba(163,230,53,.10),transparent 60%),
+  linear-gradient(180deg,#070a18 0%,var(--bg) 55%,#04060d 100%)}
+.gridlines{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:56px 56px;
+  -webkit-mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 30%,transparent 75%);
+          mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 30%,transparent 75%)}
+@keyframes drift{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(2.5%,1.5%,0) scale(1.06)}}
+.orb{position:fixed;z-index:-1;border-radius:50%;filter:blur(70px);pointer-events:none;animation:drift 14s ease-in-out infinite}
+.orb.a{width:34rem;height:34rem;left:-12rem;top:-14rem;background:rgba(124,92,255,.30)}
+.orb.b{width:28rem;height:28rem;right:-10rem;top:6rem;background:rgba(34,211,238,.20);animation-delay:-6s}
+
+.wrap{max-width:1220px;margin:0 auto;padding:0 clamp(1rem,4vw,2.5rem)}
+
+/* ---------- top bar ---------- */
+header.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.15rem 0 .4rem;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:.65rem;font-weight:850;letter-spacing:-.02em;font-size:1.22rem}
+.logo .mark{width:2.15rem;height:2.15rem;border-radius:.65rem;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,var(--violet),#2563eb 60%,var(--cyan));
+  box-shadow:0 8px 24px rgba(124,92,255,.5);font-size:1.05rem}
+.logo small{display:block;font-weight:600;font-size:.68rem;letter-spacing:.16em;color:var(--faint);text-transform:uppercase}
+.badge{display:inline-flex;align-items:center;gap:.5rem;border:1px solid var(--line);border-radius:999px;
+  padding:.42rem .85rem;font-size:.74rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
+  background:rgba(255,255,255,.05);color:var(--muted)}
+.badge .dot{width:.55rem;height:.55rem;border-radius:50%;background:var(--lime);box-shadow:0 0 0 0 rgba(163,230,53,.55);animation:ping 1.8s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(163,230,53,.55)}70%{box-shadow:0 0 0 9px rgba(163,230,53,0)}100%{box-shadow:0 0 0 0 rgba(163,230,53,0)}}
+
+/* ---------- hero + app ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:clamp(1.4rem,3.5vw,3rem);
+  align-items:start;padding:clamp(1.2rem,3.5vh,2.4rem) 0 2.2rem}
+.eyebrow{font-size:.78rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--cyan);margin:0 0 .8rem}
+h1{font-size:clamp(2.55rem,5.6vw,4.35rem);line-height:.99;letter-spacing:-.03em;margin:0 0 1rem;font-weight:900}
+h1 .grad{background:linear-gradient(92deg,var(--violet2),var(--cyan) 70%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+h1 .lime{color:var(--lime)}
+.lede{font-size:clamp(1rem,1.4vw,1.13rem);color:var(--muted);max-width:34rem;margin:0 0 1.35rem}
+.lede strong{color:var(--ink)}
+.proof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;max-width:34rem;margin:0 0 1.35rem}
+.proof div{border:1px solid var(--line);border-radius:1rem;padding:.75rem .85rem;background:var(--card)}
+.proof b{display:block;font-size:1.28rem;letter-spacing:-.02em}
+.proof span{font-size:.78rem;color:var(--faint);line-height:1.35;display:block}
+.predicates{max-width:34rem;border:1px solid var(--line);border-radius:1.1rem;background:var(--card);padding:1rem 1.1rem}
+.predicates h2{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin:0 0 .65rem}
+.predicates p{margin:.35rem 0;font-size:.95rem;color:var(--muted)}
+.predicates p b{color:var(--ink)}
+.predicates .tag{display:inline-block;min-width:5.4rem;font-weight:800;font-size:.72rem;letter-spacing:.1em}
+.tag.pay{color:var(--lime)} .tag.ref{color:var(--amber)}
+.verified{margin-top:.85rem;padding-top:.85rem;border-top:1px solid var(--line)}
+.verified b{display:block;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:.5rem}
+.verified .links{display:flex;flex-wrap:wrap;gap:.45rem}
+.verified a{border:1px solid rgba(34,211,238,.45);background:rgba(34,211,238,.08);color:#a5f3fc;
+  text-decoration:none;font-size:.82rem;font-weight:750;border-radius:999px;padding:.55rem .8rem;min-height:2.5rem;display:inline-flex;align-items:center}
+.verified a:hover{background:rgba(34,211,238,.18)}
+.verified small{display:block;margin-top:.5rem;color:var(--faint);font-size:.8rem;line-height:1.4}
+
+/* ---------- app card ---------- */
+.app{position:relative;border-radius:calc(var(--radius) + .35rem);padding:1px;
+  background:linear-gradient(150deg,rgba(167,139,250,.75),rgba(255,255,255,.14) 32%,rgba(34,211,238,.55) 78%,rgba(163,230,53,.45));
+  box-shadow:var(--shadow)}
+.app-inner{background:linear-gradient(180deg,rgba(16,20,42,.97),rgba(8,11,26,.98));
+  border-radius:calc(var(--radius) + .3rem);padding:clamp(1.05rem,2.6vw,1.6rem)}
+.app-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem}
+.app-head h2{margin:0;font-size:1.08rem;letter-spacing:-.01em}
+.app-head p{margin:.1rem 0 0;font-size:.85rem;color:var(--faint)}
+.net{font-size:.7rem;font-weight:800;letter-spacing:.14em;color:var(--lime);
+  border:1px solid rgba(163,230,53,.4);border-radius:999px;padding:.3rem .65rem;background:rgba(163,230,53,.08)}
+
+/* progress tracker */
+.tracker{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin:0 0 1.15rem;padding:0;position:relative}
+.tracker::before{content:"";position:absolute;left:12.5%;right:12.5%;top:1.05rem;height:2px;background:rgba(255,255,255,.14);border-radius:2px}
+.tracker .fill{position:absolute;left:12.5%;top:1.05rem;height:2px;width:0;border-radius:2px;
+  background:linear-gradient(90deg,var(--violet2),var(--cyan));transition:width .7s cubic-bezier(.22,1,.36,1)}
+.tracker li{position:relative;text-align:center;font-size:.78rem;font-weight:700;color:var(--faint);z-index:1}
+.tracker .node{width:2.1rem;height:2.1rem;margin:0 auto .35rem;border-radius:50%;display:grid;place-items:center;
+  background:#111736;border:2px solid rgba(255,255,255,.22);color:var(--muted);font-size:.85rem;transition:all .35s}
+.tracker li.current{color:var(--ink)}
+.tracker li.current .node{border-color:var(--cyan);color:#fff;background:linear-gradient(135deg,var(--violet),#2563eb);
+  box-shadow:0 0 0 5px rgba(34,211,238,.16),0 6px 18px rgba(37,99,235,.5)}
+.tracker li.done{color:var(--lime)}
+.tracker li.done .node{border-color:var(--lime);color:#0a1403;background:var(--lime)}
+
+/* dictation */
+.field-label{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin-bottom:.5rem}
+.field-label label{font-weight:800;font-size:.98rem}
+.field-label .hint{font-size:.8rem;color:var(--faint)}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:rgba(0,0,0,.35)}
+.lang input{position:absolute;opacity:0;width:1px;height:1px}
+.lang label{cursor:pointer;padding:.55rem .9rem;min-height:2.5rem;display:inline-flex;align-items:center;border-radius:999px;font-size:.82rem;font-weight:750;color:var(--muted);transition:all .2s}
+.lang input:checked + label{background:linear-gradient(90deg,var(--violet),#2563eb);color:#fff;box-shadow:0 4px 14px rgba(124,92,255,.45)}
+.lang input:focus-visible + label{outline:3px solid var(--cyan);outline-offset:2px}
+textarea{width:100%;min-height:6.4rem;resize:vertical;background:rgba(0,0,0,.42);color:var(--ink);
+  border:1px solid rgba(255,255,255,.2);border-radius:1rem;padding:.95rem 1rem;font:inherit;font-size:1.02rem;line-height:1.5}
+textarea:focus{border-color:var(--cyan);outline:3px solid rgba(34,211,238,.35);outline-offset:1px}
+textarea::placeholder{color:var(--faint)}
+
+/* buttons */
+.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.85rem}
+button{font:inherit;font-weight:800;cursor:pointer;border-radius:.95rem;border:1px solid transparent;
+  padding:.85rem 1.2rem;font-size:.98rem;transition:transform .18s,box-shadow .18s,opacity .18s,background .18s;color:var(--ink)}
+button:hover:not(:disabled){transform:translateY(-2px)}
+button:active:not(:disabled){transform:translateY(0)}
+button:disabled{opacity:.34;cursor:not-allowed}
+.btn-primary{background:linear-gradient(92deg,var(--violet),#2563eb 65%,#0891b2);color:#fff;
+  box-shadow:0 12px 30px rgba(79,70,229,.45);flex:1 1 11rem}
+.btn-primary:hover:not(:disabled){box-shadow:0 16px 38px rgba(79,70,229,.6)}
+.btn-ghost{background:rgba(255,255,255,.07);border-color:var(--line)}
+.btn-ghost.listening{background:rgba(244,63,94,.18);border-color:rgba(244,63,94,.6);color:#fecdd3}
+.btn-lime{background:linear-gradient(92deg,#65a30d,var(--lime));color:#0c1604;box-shadow:0 12px 30px rgba(163,230,53,.32);flex:1 1 11rem}
+.btn-amber{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.5);color:#fde68a;flex:1 1 13rem}
+.btn-small{padding:.55rem .95rem;font-size:.88rem;border-radius:.75rem}
+
+/* status / loading / error */
+.status{display:none;align-items:center;gap:.7rem;margin-top:1rem;border:1px solid rgba(34,211,238,.35);
+  background:rgba(34,211,238,.07);border-radius:1rem;padding:.8rem 1rem;font-size:.95rem;color:#cffafe}
+.status.show{display:flex}
+.spinner{flex:0 0 auto;width:1.25rem;height:1.25rem;border-radius:50%;
+  border:3px solid rgba(34,211,238,.25);border-top-color:var(--cyan);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error{display:none;margin-top:1rem;border:1px solid rgba(253,164,175,.55);background:rgba(244,63,94,.1);
+  border-radius:1rem;padding:.9rem 1rem;color:#ffe4e6}
+.error.show{display:block}
+.error b{display:block;margin-bottom:.2rem}
+.error p{margin:0 0 .7rem;font-size:.94rem;color:#fecdd3}
+
+/* receipt */
+.receipt-zone{margin-top:1.15rem}
+.empty{border:1.5px dashed rgba(255,255,255,.22);border-radius:1.1rem;padding:1.15rem;text-align:center;color:var(--faint);font-size:.93rem}
+.empty b{color:var(--muted);display:block;font-size:1rem;margin-bottom:.2rem}
+@keyframes printIn{from{opacity:0;transform:translateY(-14px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes lineIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.receipt{background:linear-gradient(180deg,#fdfcf7,#f4f1e6);color:#171a26;border-radius:1.1rem;
+  padding:1.15rem 1.2rem 1.05rem;box-shadow:0 18px 44px rgba(0,0,0,.45);animation:printIn .55s cubic-bezier(.22,1,.36,1)}
+.receipt .r-head{display:flex;justify-content:space-between;gap:1rem;align-items:baseline;border-bottom:2px dashed #c9c4ae;padding-bottom:.6rem}
+.receipt .r-brand{font-weight:900;letter-spacing:-.01em}
+.receipt .r-brand span{color:#6d28d9}
+.receipt .r-meta{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#6b6f80;font-weight:700;text-align:right}
+.receipt h3{margin:.7rem 0 .15rem;font-size:1.18rem;letter-spacing:-.01em}
+.receipt .r-sub{margin:0 0 .6rem;font-size:.84rem;color:#5c6070}
+.receipt table{width:100%;border-collapse:collapse;font-size:.95rem}
+.receipt th{text-align:left;font-size:.7rem;letter-spacing:.13em;text-transform:uppercase;color:#565b6e;padding:.35rem .2rem}
+.receipt td{padding:.5rem .2rem;border-top:1px solid #e3dfcd;vertical-align:top}
+.receipt td.num,.receipt th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.receipt .qty{color:#5c6070;font-size:.86rem}
+.receipt tr.r-line{animation:lineIn .45s both}
+.receipt .r-totals{margin-top:.55rem;border-top:2px dashed #c9c4ae;padding-top:.6rem;font-size:.95rem}
+.receipt .r-row{display:flex;justify-content:space-between;padding:.16rem .2rem;font-variant-numeric:tabular-nums}
+.receipt .r-row.grand{font-size:1.5rem;font-weight:900;letter-spacing:-.02em;padding-top:.4rem}
+.receipt .r-deposit{margin-top:.7rem;background:#171a26;color:#fff;border-radius:.85rem;
+  padding:.75rem .95rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.receipt .r-deposit small{display:block;color:#b9c1de;font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+.receipt .r-deposit b{font-size:1.45rem;color:var(--lime);font-variant-numeric:tabular-nums}
+
+/* escrow / countdown / chips */
+.panel{display:none;margin-top:1rem;border:1px solid var(--line);border-radius:1.1rem;
+  background:rgba(255,255,255,.045);padding:1rem 1.1rem}
+.panel.show{display:block;animation:printIn .5s cubic-bezier(.22,1,.36,1)}
+.panel h3{margin:0 0 .3rem;font-size:1.05rem}
+.panel p{margin:.25rem 0;color:var(--muted);font-size:.94rem}
+.panel p b{color:var(--ink)}
+.count{display:flex;align-items:center;gap:1.05rem;margin:.8rem 0 .3rem;flex-wrap:wrap}
+.ring{position:relative;width:5.4rem;height:5.4rem;flex:0 0 auto}
+.ring svg{transform:rotate(-90deg)}
+.ring .track{stroke:rgba(255,255,255,.13)}
+.ring .prog{stroke:url(#ringGrad);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.ring .secs{position:absolute;inset:0;display:grid;place-items:center;font-size:1.55rem;font-weight:900;font-variant-numeric:tabular-nums}
+.count-copy{flex:1 1 12rem;min-width:11rem}
+.count-copy b{display:block;font-size:1rem}
+.count-copy span{color:var(--faint);font-size:.88rem}
+.bar{height:.55rem;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:.55rem}
+.bar i{display:block;height:100%;width:0;border-radius:999px;
+  background:linear-gradient(90deg,var(--violet2),var(--cyan),var(--lime));transition:width .25s linear}
+.meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.55rem;margin-top:.8rem}
+.meta-grid div{border:1px solid rgba(255,255,255,.1);border-radius:.8rem;padding:.55rem .7rem;background:rgba(0,0,0,.25);min-width:0}
+.meta-grid small{display:block;font-size:.68rem;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);font-weight:800}
+.meta-grid span{display:block;font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.chips{display:none;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+.chips.show{display:flex}
+.chip{display:inline-flex;align-items:center;gap:.45rem;border:1px solid rgba(34,211,238,.45);
+  background:rgba(34,211,238,.08);color:#a5f3fc;text-decoration:none;font-size:.83rem;font-weight:750;
+  border-radius:999px;padding:.45rem .8rem;transition:all .18s;max-width:100%}
+.chip:hover{background:rgba(34,211,238,.18);transform:translateY(-1px)}
+.chip .hash{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:600;color:#e0f2fe;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.success{border-color:rgba(163,230,53,.5);background:rgba(163,230,53,.07)}
+.success h3{color:var(--lime)}
+.refund-panel{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.05)}
+.refund-panel h3{color:#fde68a}
+.reset-row{display:none;margin-top:1rem;text-align:right}
+.reset-row.show{display:block}
+
+/* below the fold */
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;padding:0 0 1.4rem}
+.feature{border:1px solid var(--line);border-radius:1.2rem;background:var(--card);padding:1.2rem}
+.feature .ico{font-size:1.5rem;display:block;margin-bottom:.5rem}
+.feature h3{margin:0 0 .4rem;font-size:1.05rem}
+.feature p{margin:0;color:var(--muted);font-size:.94rem}
+.path{border:1px solid var(--line);border-radius:1.2rem;padding:1.15rem 1.25rem;margin-bottom:2rem;
+  background:linear-gradient(92deg,rgba(124,92,255,.14),rgba(34,211,238,.08));color:var(--muted);font-size:.95rem}
+.path b{color:var(--ink)}
+footer{border-top:1px solid rgba(255,255,255,.09);padding:1.3rem 0 2.2rem;color:var(--faint);font-size:.87rem;
+  display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+@media (max-width:960px){
+  .hero{grid-template-columns:1fr;padding-top:1rem}
+  .lede,.proof,.predicates{max-width:none}
+  .features{grid-template-columns:1fr}
+  h1{font-size:clamp(2.35rem,11vw,3.2rem)}
+}
+@media (max-width:480px){
+  .proof{grid-template-columns:repeat(3,1fr);gap:.45rem}
+  .proof b{font-size:1.05rem}.proof span{font-size:.7rem}
+  .tracker li{font-size:.7rem}
+  .actions button{flex:1 1 100%}
+  .actions .btn-ghost{flex:1 1 100%}
+  .receipt .r-row.grand{font-size:1.3rem}
+  .count{gap:.8rem}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001s !important;animation-iteration-count:1 !important;transition-duration:.001s !important}
+  .orb{animation:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#app">Skip to the live demo</a>
+<div class="backdrop" aria-hidden="true"></div>
+<div class="gridlines" aria-hidden="true"></div>
+<div class="orb a" aria-hidden="true"></div>
+<div class="orb b" aria-hidden="true"></div>
+
+<div class="wrap">
+<header class="top">
+  <div class="logo">
+    <span class="mark" aria-hidden="true">🔒</span>
+    <span>QuoteLock<small>Escrow for tradespeople</small></span>
+  </div>
+  <span class="badge"><span class="dot" aria-hidden="true"></span> Stellar testnet · Live escrow · No real money</span>
+</header>
+
+<main>
+<section class="hero">
+  <div>
+    <p class="eyebrow">Built for Stellar Hacks · Full Orbit</p>
+    <h1>Say the job.<br><span class="grad">Lock the deposit.</span><br><span class="lime">Get paid.</span></h1>
+    <p class="lede">Tradespeople lose money to no-shows and late payers. QuoteLock turns a <strong>dictated job</strong> into a priced quote with VAT — then locks the client's deposit in a <strong>Stellar claimable-balance escrow</strong>. Released on schedule, refundable if never claimed. <strong>Nobody holds the money in between.</strong></p>
+    <div class="proof" aria-label="Demo at a glance">
+      <div><b>30 s</b><span>dictation to locked deposit</span></div>
+      <div><b>2 tx</b><span>lock + release, on-chain</span></div>
+      <div><b>0</b><span>middlemen holding funds</span></div>
+    </div>
+    <div class="predicates">
+      <h2>One balance, two time predicates</h2>
+      <p><span class="tag pay">PAYEE →</span> <b>Tradesperson</b> claims when the time-lock opens (15 s here, job-completion date in production).</p>
+      <p><span class="tag ref">REFUND →</span> <b>Client</b> reclaims later if it was never claimed (1 h here, dispute window in production).</p>
+      <div class="verified">
+        <b>✓ Already proven on testnet — verify before you click</b>
+        <div class="links">
+          <a href="https://stellar.expert/explorer/testnet/tx/3a38e2259738fd1b25f3519009bc5d40a3e310cb873360715c04500ef5c76ed3" target="_blank" rel="noopener">🔒 Lock · 87.12 EUR ↗</a>
+          <a href="https://stellar.expert/explorer/testnet/tx/f683a40e50bc277737b72b49d42d82f45aa848738425f8665a83b458af5b9bfd" target="_blank" rel="noopener">✅ Release ↗</a>
+          <a href="https://stellar.expert/explorer/testnet/tx/0988dc1db79a3c397dfc9dc97664af7e7a5f8f4f527835876ab6bb58a4b56a48" target="_blank" rel="noopener">↩ Refund ↗</a>
+        </div>
+        <small>Real Stellar testnet transactions from 2026-12-23 (full set in <span style="font-family:ui-monospace,Menlo,Consolas,monospace">evidence.json</span>). If Friendbot rate-limits your live run, this proof still stands — then retry the live escrow in a minute.</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="app" id="app">
+    <div class="app-inner" id="appInner">
+      <div class="app-head">
+        <div>
+          <h2>Try it live — right now</h2>
+          <p>Real testnet transactions. Verify every step on Stellar Expert.</p>
+        </div>
+        <span class="net">● TESTNET</span>
+      </div>
+
+      <ol class="tracker" id="tracker" aria-label="Progress: dictate, price, lock, release">
+        <span class="fill" id="trackerFill" aria-hidden="true"></span>
+        <li data-phase="1" class="current"><span class="node" aria-hidden="true">1</span>Dictate</li>
+        <li data-phase="2"><span class="node" aria-hidden="true">2</span>Price</li>
+        <li data-phase="3"><span class="node" aria-hidden="true">3</span>Lock</li>
+        <li data-phase="4"><span class="node" aria-hidden="true">4</span>Release</li>
+      </ol>
+
+      <div class="field-label">
+        <label for="jobText">🎙️ Dictate or type the job</label>
+        <span class="lang" role="radiogroup" aria-label="Dictation language">
+          <input type="radio" name="dictLang" id="langEs" value="es-ES" checked>
+          <label for="langEs">🇪🇸 Español</label>
+          <input type="radio" name="dictLang" id="langEn" value="en-US">
+          <label for="langEn">🇬🇧 English</label>
+        </span>
+      </div>
+      <p class="hint" id="jobHint" style="margin:0 0 .5rem;font-size:.82rem;color:var(--faint)">Say the work, the hours and the prices. Spanish and English dictation both work — a superpower for tradespeople on site, hands dirty.</p>
+      <textarea id="jobText" lang="es" aria-describedby="jobHint" rows="4">Fontanería, cambio de grifo de cocina. Mano de obra tres horas a cuarenta y cinco euros. Materiales ochenta euros. Desplazamiento veinticinco euros.</textarea>
+
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="micBtn" aria-pressed="false">🎤 Speak</button>
+        <button type="button" class="btn-primary" id="priceBtn">Price it →</button>
+        <button type="button" class="btn-primary" id="lockBtn" disabled>🔒 Lock deposit on Stellar</button>
+        <button type="button" class="btn-lime" id="releaseBtn" disabled>Release to tradesperson</button>
+        <button type="button" class="btn-amber" id="refundProveBtn" hidden>↩ Prove the refund path</button>
+      </div>
+
+      <div class="status" id="statusBox" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="statusText"></span>
+      </div>
+      <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+
+      <div class="error" id="errorBox" role="alert">
+        <b>⚠️ That step didn't go through</b>
+        <p id="errorText"></p>
+        <button type="button" class="btn-ghost btn-small" id="retryBtn">↻ Retry this step</button>
+      </div>
+
+      <div class="receipt-zone" id="receiptZone">
+        <div class="empty" id="receiptEmpty">
+          <b>🧾 Your priced quote will print here</b>
+          Lines, VAT and the deposit to lock — in about a second.
+        </div>
+        <div id="receiptHost"></div>
+      </div>
+
+      <section class="panel" id="escrowPanel" aria-label="Escrow status"></section>
+      <section class="panel refund-panel" id="refundPanel" aria-label="Refund path proof"></section>
+      <section class="panel success" id="donePanel" aria-label="Result"></section>
+
+      <div class="chips" id="txChips" aria-label="Transactions on Stellar Expert"></div>
+
+      <div class="reset-row" id="resetRow">
+        <button type="button" class="btn-ghost btn-small" id="resetBtn">↺ Run it again</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="features" aria-label="Why QuoteLock">
+  <article class="feature">
+    <span class="ico" aria-hidden="true">🎙️</span>
+    <h3>Dictate on site, in your language</h3>
+    <p>Spanish or English, hands dirty, 20 seconds. A deterministic parser prices it — same words, same quote, every time. No AI guesswork on money.</p>
+  </article>
+  <article class="feature">
+    <span class="ico" aria-hidden="true">⛓️</span>
+    <h3>Escrow without a middleman</h3>
+    <p>The deposit sits in a Stellar claimable balance with two time predicates. Not in our account, not in a platform's — on-chain, verifiable by anyone.</p>
+  </article>
+  <article class="feature">
+    <span class="ico" aria-hidden="true">↩️</span>
+    <h3>Both sides protected</h3>
+    <p>The tradesperson knows the money is real before starting. The client knows it comes back if the job never happens. Trust, enforced by time.</p>
+  </article>
+</section>
+
+<p class="path"><b>Honest demo, clear production path.</b> This demo runs on Stellar testnet with disposable Friendbot-funded accounts, a 15-second unlock and a demo EUR asset from a disposable testnet issuer (not official EURC). Production: EURC/USDC on mainnet, client and tradesperson sign with their own wallets, unlock on confirmed completion, dispute window before the refund predicate opens.</p>
+</main>
+
+<footer>
+  <span>🔒 QuoteLock — Stellar Hacks: Full Orbit · Testnet only, no real money, keys in memory only.</span>
+  <span>Say the job. Lock the deposit. Get paid.</span>
+</footer>
+</div>
+
+<script>
+"use strict";
+/* QuoteLock UI — zero frameworks, zero external requests.
+   All dynamic data is rendered with createElement + textContent only.
+   Server/user strings are only ever set as text, never parsed as markup. */
+var $ = function (id) { return document.getElementById(id); };
+
+var SAMPLES = {
+  "es-ES": "Fontanería, cambio de grifo de cocina. Mano de obra tres horas a cuarenta y cinco euros. Materiales ochenta euros. Desplazamiento veinticinco euros.",
+  "en-US": "Plumbing, replace the kitchen tap. Labour 3 hours at 45 euros. Materials 80 euros. Travel 25 euros."
+};
+var state = {
+  quote: null, escrow: null, refundEscrow: null,
+  busy: false, phase: 1, lastAction: null,
+  timers: [], msgTimer: null, recognition: null, listening: false
+};
+
+/* ---------- tiny DOM helpers (textContent only) ---------- */
+function el(tag, cls, text) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+function num(v, fallback) {
+  var n = typeof v === "number" ? v : parseFloat(String(v == null ? "" : v).replace(",", "."));
+  return isFinite(n) ? n : (fallback || 0);
+}
+function pick(obj, keys) {
+  for (var i = 0; i < keys.length; i++) {
+    if (obj && obj[keys[i]] !== undefined && obj[keys[i]] !== null && obj[keys[i]] !== "") return obj[keys[i]];
+  }
+  return undefined;
+}
+function money(n, currency) {
+  var cur = (currency && /^[A-Z]{3}$/.test(String(currency))) ? String(currency) : "EUR";
+  try {
+    return new Intl.NumberFormat("en-GB", { style: "currency", currency: cur }).format(num(n));
+  } catch (e) {
+    return "€" + num(n).toFixed(2);
+  }
+}
+function shortHash(h) {
+  h = String(h || "");
+  return h.length > 18 ? h.slice(0, 10) + "…" + h.slice(-6) : h;
+}
+function shortAddr(a) {
+  a = String(a || "");
+  return a.length > 16 ? a.slice(0, 8) + "…" + a.slice(-6) : a;
+}
+/* Only ever link to the real explorer over https; otherwise rebuild from a
+   validated hex hash, or show no link at all. */
+function explorerUrl(data) {
+  var raw = pick(data, ["explorer", "explorerUrl", "explorerURL", "url"]);
+  if (raw) {
+    try {
+      var u = new URL(String(raw));
+      if (u.protocol === "https:" && (u.hostname === "stellar.expert" || u.hostname.endsWith(".stellar.expert"))) {
+        return u.href;
+      }
+    } catch (e) { /* fall through */ }
+  }
+  var hash = pick(data, ["txHash", "hash", "escrowTx", "releaseTx", "refundTx", "transactionHash"]);
+  if (hash && /^[0-9a-fA-F]{64}$/.test(String(hash))) {
+    return "https://stellar.expert/explorer/testnet/tx/" + String(hash).toLowerCase();
+  }
+  return null;
+}
+function txHashOf(data) {
+  return pick(data, ["txHash", "hash", "escrowTx", "releaseTx", "refundTx", "transactionHash"]) || "";
+}
+
+/* ---------- API ---------- */
+function post(path, body) {
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 120000) : null;
+  return fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body || {}),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (r) {
+    if (timer) clearTimeout(timer);
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (!r.ok) throw new Error((j && j.error) ? String(j.error) : ("Server error (" + r.status + "). Please retry."));
+      return j || {};
+    });
+  }, function (err) {
+    if (timer) clearTimeout(timer);
+    if (err && err.name === "AbortError") {
+      throw new Error("Stellar testnet is taking too long. The verified proof above still stands — retry in a minute.");
+    }
+    throw new Error("Could not reach the QuoteLock server. Check it is running, then retry.");
+  });
+}
+
+/* ---------- status, errors, tracker ---------- */
+function announce(msg) { $("liveRegion").textContent = msg; }
+function setStatus(messages) {
+  var box = $("statusBox"), txt = $("statusText"), i = 0;
+  clearInterval(state.msgTimer);
+  if (!messages) { box.classList.remove("show"); txt.textContent = ""; return; }
+  var list = Array.isArray(messages) ? messages : [messages];
+  txt.textContent = list[0];
+  box.classList.add("show");
+  announce(list[0]);
+  if (list.length > 1) {
+    state.msgTimer = setInterval(function () {
+      i = Math.min(i + 1, list.length - 1);
+      txt.textContent = list[i];
+      if (i >= list.length - 1) clearInterval(state.msgTimer);
+    }, 2600);
+  }
+}
+function showError(err, retryFn) {
+  setStatus(null);
+  $("errorText").textContent = (err && err.message) ? err.message : "Something went wrong. Please retry.";
+  $("errorBox").classList.add("show");
+  state.lastAction = retryFn || null;
+  $("retryBtn").hidden = !retryFn;
+  announce("Error: " + $("errorText").textContent);
+}
+function hideError() { $("errorBox").classList.remove("show"); }
+function setPhase(n) {
+  state.phase = n;
+  var items = $("tracker").querySelectorAll("li[data-phase]");
+  items.forEach(function (li) {
+    var p = parseInt(li.getAttribute("data-phase"), 10);
+    li.classList.toggle("done", p < n);
+    li.classList.toggle("current", p === n);
+    if (p === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    li.querySelector(".node").textContent = p < n ? "✓" : String(p);
+  });
+  $("trackerFill").style.width = ((n - 1) / 3 * 75) + "%";
+}
+function setBusy(busy) {
+  state.busy = busy;
+  $("appInner").setAttribute("aria-busy", busy ? "true" : "false");
+  refreshButtons();
+}
+function refreshButtons() {
+  var b = state.busy;
+  $("micBtn").disabled = b;
+  $("priceBtn").disabled = b;
+  $("lockBtn").disabled = b || !state.quote || !!state.escrow;
+  $("releaseBtn").disabled = b || !state.escrow || !state.escrow.unlocked || state.escrow.claimed;
+  $("refundProveBtn").disabled = b || !!state.refundEscrow;
+}
+function addChip(label, data) {
+  var hash = txHashOf(data), url = explorerUrl(data);
+  if (!hash && !url) return;
+  var host = $("txChips");
+  var chip;
+  if (url) {
+    chip = el("a", "chip");
+    chip.href = url; chip.target = "_blank"; chip.rel = "noopener noreferrer";
+    chip.setAttribute("aria-label", label + " transaction on Stellar Expert (opens in new tab)");
+  } else {
+    chip = el("span", "chip");
+  }
+  chip.appendChild(el("span", null, label));
+  if (hash) chip.appendChild(el("span", "hash", shortHash(hash)));
+  chip.appendChild(el("span", null, "↗"));
+  host.appendChild(chip);
+  host.classList.add("show");
+}
+
+/* ---------- countdown (ring + bar) ---------- */
+function buildCountdown(host, seconds, title, sub) {
+  var wrap = el("div", "count");
+  var ring = el("div", "ring");
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", "86"); svg.setAttribute("height", "86");
+  svg.setAttribute("viewBox", "0 0 86 86"); svg.setAttribute("aria-hidden", "true");
+  var defs = document.createElementNS(NS, "defs");
+  var grad = document.createElementNS(NS, "linearGradient");
+  grad.setAttribute("id", "ringGrad"); grad.setAttribute("x1", "0"); grad.setAttribute("y1", "0");
+  grad.setAttribute("x2", "1"); grad.setAttribute("y2", "1");
+  [["0%", "#a78bfa"], ["55%", "#22d3ee"], ["100%", "#a3e635"]].forEach(function (s) {
+    var stop = document.createElementNS(NS, "stop");
+    stop.setAttribute("offset", s[0]); stop.setAttribute("stop-color", s[1]);
+    grad.appendChild(stop);
+  });
+  defs.appendChild(grad); svg.appendChild(defs);
+  var C = 2 * Math.PI * 36;
+  function circle(cls) {
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", "43"); c.setAttribute("cy", "43"); c.setAttribute("r", "36");
+    c.setAttribute("fill", "none"); c.setAttribute("stroke-width", "8"); c.setAttribute("class", cls);
+    return c;
+  }
+  var track = circle("track");
+  var prog = circle("prog");
+  prog.setAttribute("stroke-dasharray", String(C));
+  prog.setAttribute("stroke-dashoffset", String(C));
+  svg.appendChild(track); svg.appendChild(prog);
+  ring.appendChild(svg);
+  var secs = el("span", "secs", String(seconds));
+  ring.appendChild(secs);
+  wrap.appendChild(ring);
+
+  var copy = el("div", "count-copy");
+  copy.appendChild(el("b", null, title));
+  copy.appendChild(el("span", null, sub));
+  var bar = el("div", "bar");
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-label", title);
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", String(seconds));
+  bar.setAttribute("aria-valuenow", "0");
+  var fill = el("i");
+  bar.appendChild(fill);
+  copy.appendChild(bar);
+  wrap.appendChild(copy);
+  host.appendChild(wrap);
+
+  return { secs: secs, prog: prog, fill: fill, bar: bar, C: C, total: seconds };
+}
+function runCountdown(ui, onDone) {
+  var start = Date.now(), totalMs = ui.total * 1000, announced = {};
+  function tick() {
+    var elapsed = Date.now() - start;
+    var remain = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+    var frac = Math.min(1, elapsed / totalMs);
+    ui.secs.textContent = String(remain);
+    ui.prog.setAttribute("stroke-dashoffset", String(ui.C * (1 - frac)));
+    ui.fill.style.width = (frac * 100) + "%";
+    ui.bar.setAttribute("aria-valuenow", String(Math.round(frac * ui.total)));
+    [10, 5].forEach(function (mark) {
+      if (remain === mark && !announced[mark]) { announced[mark] = true; announce(mark + " seconds left."); }
+    });
+    if (elapsed >= totalMs) {
+      ui.secs.textContent = "✓";
+      ui.fill.style.width = "100%";
+      onDone();
+      return;
+    }
+    state.timers.push(setTimeout(tick, 200));
+  }
+  tick();
+}
+function clearTimers() {
+  state.timers.forEach(clearTimeout);
+  state.timers = [];
+  clearInterval(state.msgTimer);
+}
+
+/* ---------- receipt ---------- */
+function renderQuote(q) {
+  var host = $("receiptHost");
+  clear(host);
+  $("receiptEmpty").hidden = true;
+  var currency = pick(q, ["currency"]) || "EUR";
+  var lines = Array.isArray(q.lines) ? q.lines : [];
+  var base = num(pick(q, ["base", "subtotal", "net"]));
+  var vat = num(pick(q, ["vat", "tax", "vatAmount"]));
+  var vatRate = num(pick(q, ["vatRate", "taxRate"]), 0.21);
+  if (vatRate > 1) vatRate = vatRate / 100;
+  var total = num(pick(q, ["total", "grandTotal"]), base + vat);
+  var depositPct = num(pick(q, ["depositPct", "depositPercent", "depositPercentage"]), 30);
+  if (depositPct > 0 && depositPct <= 1) depositPct = Math.round(depositPct * 100);
+  var deposit = num(pick(q, ["deposit", "depositAmount"]), total * depositPct / 100);
+
+  var r = el("article", "receipt");
+  r.setAttribute("aria-label", "Priced quote");
+  var head = el("div", "r-head");
+  var brand = el("span", "r-brand", "🔒 Quote");
+  brand.appendChild(el("span", null, "Lock"));
+  head.appendChild(brand);
+  head.appendChild(el("span", "r-meta", "Quote · VAT included"));
+  r.appendChild(head);
+  r.appendChild(el("h3", null, pick(q, ["title", "job", "name"]) || "Your job, priced"));
+  r.appendChild(el("p", "r-sub", "Priced deterministically from your dictation — same words, same quote."));
+
+  var table = el("table");
+  var thead = el("thead"), htr = el("tr");
+  htr.appendChild(el("th", null, "Concept"));
+  htr.appendChild(el("th", "num", "Qty × rate"));
+  htr.appendChild(el("th", "num", "Amount"));
+  thead.appendChild(htr); table.appendChild(thead);
+  var tbody = el("tbody");
+  lines.forEach(function (line, idx) {
+    var tr = el("tr", "r-line");
+    tr.style.animationDelay = (idx * 110) + "ms";
+    tr.appendChild(el("td", null, pick(line, ["concept", "name", "description", "label"]) || "Item"));
+    var qty = num(pick(line, ["qty", "quantity"]), 1);
+    var unit = pick(line, ["unit"]) || "";
+    var unitPrice = num(pick(line, ["unitPrice", "price", "rate"]));
+    var amount = num(pick(line, ["amount", "total"]), qty * unitPrice);
+    tr.appendChild(el("td", "num qty", qty + (unit ? " " + unit : "") + " × " + money(unitPrice, currency)));
+    tr.appendChild(el("td", "num", money(amount, currency)));
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  r.appendChild(table);
+
+  var totals = el("div", "r-totals");
+  function row(label, value, cls) {
+    var d = el("div", "r-row" + (cls ? " " + cls : ""));
+    d.appendChild(el("span", null, label));
+    d.appendChild(el("span", null, value));
+    totals.appendChild(d);
+  }
+  row("Subtotal", money(base, currency));
+  row("VAT " + Math.round(vatRate * 100) + "%", money(vat, currency));
+  row("Total", money(total, currency), "grand");
+  r.appendChild(totals);
+
+  var dep = el("div", "r-deposit");
+  var depCopy = el("div");
+  depCopy.appendChild(el("small", null, "🔒 Deposit to lock · " + depositPct + "%"));
+  depCopy.appendChild(el("span", null, "Held by Stellar escrow, not by us"));
+  dep.appendChild(depCopy);
+  dep.appendChild(el("b", null, money(deposit, currency)));
+  r.appendChild(dep);
+  host.appendChild(r);
+
+  return { deposit: deposit, total: total, currency: currency, depositPct: depositPct };
+}
+
+/* ---------- escrow panels ---------- */
+function metaGrid(pairs) {
+  var grid = el("div", "meta-grid");
+  pairs.forEach(function (pair) {
+    if (!pair[1]) return;
+    var d = el("div");
+    d.appendChild(el("small", null, pair[0]));
+    var v = el("span", null, pair[1]);
+    v.title = String(pair[1]);
+    d.appendChild(v);
+    grid.appendChild(d);
+  });
+  return grid;
+}
+function renderEscrow(e) {
+  var panel = $("escrowPanel");
+  clear(panel);
+  var amount = num(pick(e, ["amount", "deposit", "depositAmount"]), state.quote ? state.quote.deposit : 0);
+  var asset = pick(e, ["asset", "currency"]) || "EUR";
+  var unlockIn = Math.max(1, Math.round(num(pick(e, ["unlockInSec", "unlockSeconds", "unlockIn"]), 15)));
+  var refundIn = Math.round(num(pick(e, ["refundInSec", "refundSeconds", "refundIn"]), 3600));
+
+  panel.appendChild(el("h3", null, "🔒 Deposit locked on Stellar"));
+  var p = el("p");
+  p.appendChild(el("b", null, money(amount, state.quote ? state.quote.currency : "EUR")));
+  p.appendChild(document.createTextNode(" is now in a claimable-balance escrow (" + asset + "). Neither side — and not QuoteLock — can touch it until a time predicate opens."));
+  panel.appendChild(p);
+
+  var ui = buildCountdown(panel, unlockIn,
+    "Time-lock opens in " + unlockIn + " s",
+    "Demo speed. In production this is the job-completion date.");
+  panel.appendChild(metaGrid([
+    ["Balance ID", shortHash(pick(e, ["balanceId", "id", "claimableBalanceId"]) || "")],
+    ["Client", shortAddr(pick(e, ["client", "clientAccount"]) || "")],
+    ["Tradesperson", shortAddr(pick(e, ["tradesperson", "payee", "tradespersonAccount"]) || "")],
+    ["Refund opens", refundIn >= 3600 ? "in " + Math.round(refundIn / 3600) + " h" : "in " + refundIn + " s"]
+  ]));
+  panel.classList.add("show");
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+  runCountdown(ui, function () {
+    if (!state.escrow) return;
+    state.escrow.unlocked = true;
+    refreshButtons();
+    announce("Time-lock open. You can now release the deposit to the tradesperson.");
+    var note = el("p");
+    note.appendChild(el("b", null, "⏰ Time-lock open — release it."));
+    panel.appendChild(note);
+    $("releaseBtn").focus();
+  });
+}
+function renderRefundDemo(e) {
+  var panel = $("refundPanel");
+  clear(panel);
+  var amount = num(pick(e, ["amount", "deposit"]), 1);
+  var refundIn = Math.max(1, Math.round(num(pick(e, ["refundInSec", "refundSeconds", "refundIn", "unlockInSec"]), 15)));
+  panel.appendChild(el("h3", null, "↩ Refund path — proving the client is protected too"));
+  var p = el("p");
+  p.appendChild(document.createTextNode("A separate "));
+  p.appendChild(el("b", null, money(amount, "EUR")));
+  p.appendChild(document.createTextNode(" escrow was just locked with a short refund predicate. If the tradesperson never claims, the client takes it back — watch:"));
+  panel.appendChild(p);
+  var ui = buildCountdown(panel, refundIn,
+    "Refund predicate opens in " + refundIn + " s",
+    "Then the client reclaims it on-chain, no support ticket needed.");
+  panel.appendChild(metaGrid([
+    ["Balance ID", shortHash(pick(e, ["balanceId", "id"]) || "")],
+    ["Client", shortAddr(pick(e, ["client"]) || "")],
+    ["Tradesperson", shortAddr(pick(e, ["tradesperson", "payee"]) || "")]
+  ]));
+  var btn = el("button", "btn-amber", "↩ Claim the refund as the client");
+  btn.type = "button"; btn.disabled = true; btn.style.marginTop = ".85rem"; btn.style.width = "100%";
+  btn.addEventListener("click", doRefund);
+  panel.appendChild(btn);
+  panel.classList.add("show");
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  runCountdown(ui, function () {
+    btn.disabled = state.busy;
+    announce("Refund predicate open. Claim the refund as the client.");
+    btn.focus();
+  });
+}
+function renderDone(title, body) {
+  var panel = $("donePanel");
+  clear(panel);
+  panel.appendChild(el("h3", null, title));
+  panel.appendChild(el("p", null, body));
+  panel.classList.add("show");
+  $("resetRow").classList.add("show");
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ---------- actions ---------- */
+function doPrice() {
+  var text = $("jobText").value.trim();
+  if (!text) { showError(new Error("Dictate or type the job first — include the hours and prices."), doPrice); $("jobText").focus(); return; }
+  hideError(); setBusy(true);
+  setStatus(["🧾 Pricing your job…", "Parsing hours, materials and travel…", "Adding VAT and the deposit…"]);
+  post("/api/quote", { text: text }).then(function (q) {
+    var parsed = renderQuote(q);
+    state.quote = parsed; state.escrow = null;
+    setPhase(3); setStatus(null); setBusy(false);
+    announce("Quote ready. Total " + money(parsed.total, parsed.currency) +
+      ". Deposit to lock " + money(parsed.deposit, parsed.currency) + ".");
+    $("lockBtn").focus();
+  }).catch(function (err) { setBusy(false); showError(err, doPrice); });
+}
+function doLock() {
+  if (!state.quote) return;
+  hideError(); setBusy(true);
+  setStatus([
+    "⛓️ Funding disposable testnet accounts…",
+    "Issuing the deposit asset…",
+    "Creating the claimable-balance escrow on Stellar…",
+    "Waiting for ledger confirmation…"
+  ]);
+  post("/api/escrow", { deposit: state.quote.deposit, quote: state.quote }).then(function (e) {
+    e.unlocked = false; e.claimed = false;
+    state.escrow = e;
+    addChip("🔒 Lock tx", e);
+    renderEscrow(e);
+    setPhase(4); setStatus(null); setBusy(false);
+    $("refundProveBtn").hidden = false;
+    announce("Deposit locked on Stellar. The time-lock countdown has started.");
+  }).catch(function (err) { setBusy(false); showError(err, doLock); });
+}
+function doRelease() {
+  if (!state.escrow) return;
+  hideError(); setBusy(true);
+  setStatus(["💸 Claiming the escrow for the tradesperson…", "Signing the claim transaction…", "Waiting for ledger confirmation…"]);
+  var balanceId = pick(state.escrow, ["balanceId", "id", "claimableBalanceId"]);
+  post("/api/claim", { balanceId: balanceId }).then(function (r) {
+    state.escrow.claimed = true;
+    addChip("✅ Release tx", r);
+    setStatus(null); setBusy(false);
+    renderDone("✅ Deposit released to the tradesperson.",
+      "Dictated → priced → locked → released. No middleman, fully verifiable on Stellar. " +
+      "Now prove the other side: the refund path below protects the client.");
+    announce("Deposit released to the tradesperson.");
+  }).catch(function (err) { setBusy(false); showError(err, doRelease); });
+}
+function doRefundProve() {
+  hideError(); setBusy(true);
+  setStatus(["↩ Locking a 1 € demo escrow for the refund proof…", "Setting a short refund predicate…", "Waiting for ledger confirmation…"]);
+  post("/api/refund-demo", {}).then(function (e) {
+    state.refundEscrow = e;
+    addChip("↩ Refund-lock tx", e);
+    renderRefundDemo(e);
+    setStatus(null); setBusy(false);
+    announce("Refund demo escrow locked. Its countdown has started.");
+  }).catch(function (err) { setBusy(false); showError(err, doRefundProve); });
+}
+function doRefund() {
+  if (!state.refundEscrow) return;
+  hideError(); setBusy(true);
+  setStatus(["↩ Reclaiming the escrow as the client…", "Signing the refund claim…", "Waiting for ledger confirmation…"]);
+  var balanceId = pick(state.refundEscrow, ["balanceId", "id", "claimableBalanceId"]);
+  post("/api/refund", { balanceId: balanceId }).then(function (r) {
+    addChip("↩ Refund tx", r);
+    setStatus(null); setBusy(false);
+    var panel = $("refundPanel");
+    var note = el("p");
+    note.appendChild(el("b", null, "✅ Refund claimed by the client. "));
+    note.appendChild(document.createTextNode("Both predicates proven on-chain: pay the tradesperson, or give it back. That is the whole trust model."));
+    panel.appendChild(note);
+    announce("Refund claimed by the client. Both escrow paths proven.");
+  }).catch(function (err) { setBusy(false); showError(err, doRefund); });
+}
+function resetAll() {
+  clearTimers();
+  state.quote = null; state.escrow = null; state.refundEscrow = null;
+  clear($("receiptHost")); $("receiptEmpty").hidden = false;
+  ["escrowPanel", "refundPanel", "donePanel"].forEach(function (id) {
+    clear($(id)); $(id).classList.remove("show");
+  });
+  clear($("txChips")); $("txChips").classList.remove("show");
+  $("refundProveBtn").hidden = true;
+  $("resetRow").classList.remove("show");
+  hideError(); setStatus(null); setPhase(1); setBusy(false);
+  announce("Reset. Dictate a job to run the demo again.");
+  $("jobText").focus();
+}
+
+/* ---------- dictation (ES / EN) ---------- */
+function currentLang() {
+  var checked = document.querySelector('input[name="dictLang"]:checked');
+  return checked ? checked.value : "es-ES";
+}
+function setupDictation() {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var mic = $("micBtn");
+  if (!SR) {
+    mic.addEventListener("click", function () {
+      showError(new Error("Speech recognition is not available in this browser — typing works identically, or try Chrome/Edge."), null);
+    });
+    return;
+  }
+  mic.addEventListener("click", function () {
+    if (state.listening && state.recognition) { state.recognition.stop(); return; }
+    hideError();
+    var rec = new SR();
+    state.recognition = rec;
+    rec.lang = currentLang();
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onstart = function () {
+      state.listening = true;
+      mic.textContent = "⏹ Stop";
+      mic.classList.add("listening");
+      mic.setAttribute("aria-pressed", "true");
+      setStatus(rec.lang === "es-ES"
+        ? "🎙️ Escuchando… di el trabajo, las horas y los precios."
+        : "🎙️ Listening… say the job, the hours and the prices.");
+    };
+    rec.onresult = function (event) {
+      var text = "";
+      for (var i = 0; i < event.results.length; i++) text += event.results[i][0].transcript;
+      $("jobText").value = text;
+      if (state.phase === 1) setPhase(2);
+    };
+    rec.onerror = function (event) {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        showError(new Error("Microphone permission was blocked. Allow it in the browser, or just type the job — same result."), null);
+      } else if (event.error !== "aborted") {
+        showError(new Error("Dictation stopped (" + event.error + "). Try again, or type the job."), null);
+      }
+    };
+    rec.onend = function () {
+      state.listening = false;
+      mic.textContent = "🎤 Speak";
+      mic.classList.remove("listening");
+      mic.setAttribute("aria-pressed", "false");
+      if (!state.busy) setStatus(null);
+      if ($("jobText").value.trim()) { setPhase(2); $("priceBtn").focus(); }
+    };
+    try { rec.start(); } catch (e) { showError(new Error("Could not start dictation. Typing works identically."), null); }
+  });
+}
+
+/* ---------- wiring ---------- */
+document.querySelectorAll('input[name="dictLang"]').forEach(function (radio) {
+  radio.addEventListener("change", function () {
+    var current = $("jobText").value.trim();
+    var isSample = Object.keys(SAMPLES).some(function (k) { return SAMPLES[k] === current; });
+    if (isSample || !current) $("jobText").value = SAMPLES[radio.value];
+    announce(radio.value === "es-ES" ? "Dictation language: Spanish." : "Dictation language: English.");
+  });
+});
+$("jobText").addEventListener("input", function () {
+  if (state.phase === 1 && $("jobText").value.trim()) setPhase(2);
+});
+$("priceBtn").addEventListener("click", doPrice);
+$("lockBtn").addEventListener("click", doLock);
+$("releaseBtn").addEventListener("click", doRelease);
+$("refundProveBtn").addEventListener("click", doRefundProve);
+$("resetBtn").addEventListener("click", resetAll);
+$("retryBtn").addEventListener("click", function () {
+  hideError();
+  if (state.lastAction) state.lastAction();
+});
+setupDictation();
+setPhase(1);
+refreshButtons();
+</script>
+</body>
+</html>
